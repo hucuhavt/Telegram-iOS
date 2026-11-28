@@ -704,6 +704,7 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
                 edited: edited,
                 impressionCount: viewCount,
                 dateText: dateText,
+                isDeleted: EngineMessage(item.message).ayuDeletedDate != nil,
                 type: statusType,
                 layoutInput: .standalone(reactionSettings: shouldDisplayInlineDateReactions(message: EngineMessage(item.message), isPremium: item.associatedData.isPremium, forceInline: item.associatedData.forceInlineReactions) ? ChatMessageDateAndStatusNode.StandaloneReactionSettings() : nil),
                 constrainedSize: CGSize(width: params.width, height: CGFloat.greatestFiniteMagnitude),

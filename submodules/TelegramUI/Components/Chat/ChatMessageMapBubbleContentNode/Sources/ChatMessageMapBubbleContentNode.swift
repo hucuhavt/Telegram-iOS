@@ -295,6 +295,7 @@ public class ChatMessageMapBubbleContentNode: ChatMessageBubbleContentNode {
                         edited: edited,
                         impressionCount: !item.presentationData.isPreview ? viewCount : nil,
                         dateText: dateText,
+                        isDeleted: EngineMessage(item.message).ayuDeletedDate != nil,
                         type: statusType,
                         layoutInput: .standalone(reactionSettings: shouldDisplayInlineDateReactions(message: EngineMessage(item.message), isPremium: item.associatedData.isPremium, forceInline: item.associatedData.forceInlineReactions) ? ChatMessageDateAndStatusNode.StandaloneReactionSettings() : nil),
                         constrainedSize: CGSize(width: constrainedSize.width, height: CGFloat.greatestFiniteMagnitude),

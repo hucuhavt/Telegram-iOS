@@ -779,6 +779,7 @@ public final class ChatMessageAttachedContentNode: ASDisplayNode {
                                 edited: edited && !isPreview,
                                 impressionCount: !isPreview ? viewCount : nil,
                                 dateText: dateText,
+                                isDeleted: EngineMessage(message).ayuDeletedDate != nil,
                                 type: statusType,
                                 layoutInput: .trailingContent(
                                     contentWidth: trailingContentWidth,

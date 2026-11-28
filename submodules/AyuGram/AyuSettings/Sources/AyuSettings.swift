@@ -71,9 +71,9 @@ public final class AyuSettings: @unchecked Sendable {
         set { self.setBool("saveViewOnceMedia", newValue) }
     }
 
-    /// Mark shown next to the time of a deleted message.
+    /// Custom text mark shown next to the time of a deleted message. When empty, the app draws its themed trash icon.
     public var deletedMark: String {
-        get { return self.string("deletedMark", "🧹") }
+        get { return self.string("deletedMark", "") }
         set { self.setString("deletedMark", newValue) }
     }
 

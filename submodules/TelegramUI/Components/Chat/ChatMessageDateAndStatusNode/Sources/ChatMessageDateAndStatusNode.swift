@@ -13,6 +13,11 @@ import AnimationCache
 import MultiAnimationRenderer
 import TelegramStringFormatting
 import StaticGlassBackground
+import AyuSettings
+
+private func deletedMessageIcon(pointSize: CGFloat) -> UIImage? {
+    return UIImage(systemName: "trash.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .regular))?.withRenderingMode(.alwaysTemplate)
+}
 
 private func maybeAddRotationAnimation(_ layer: CALayer, duration: Double) {
     if let _ = layer.animation(forKey: "clockFrameAnimation") {
@@ -251,6 +256,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
         var edited: Bool
         var impressionCount: Int?
         var dateText: String
+        var isDeleted: Bool
         var type: ChatMessageDateAndStatusType
         var layoutInput: LayoutInput
         var constrainedSize: CGSize
@@ -277,6 +283,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
             edited: Bool,
             impressionCount: Int?,
             dateText: String,
+            isDeleted: Bool,
             type: ChatMessageDateAndStatusType,
             layoutInput: LayoutInput,
             constrainedSize: CGSize,
@@ -302,6 +309,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
             self.edited = edited
             self.impressionCount = impressionCount == 0 ? nil : impressionCount
             self.dateText = dateText
+            self.isDeleted = isDeleted
             self.type = type
             self.layoutInput = layoutInput
             self.availableReactions = availableReactions
@@ -333,6 +341,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
     private var clockFrameNode: ASImageNode?
     private var clockMinNode: ASImageNode?
     private let dateNode: TextNode
+    private var deletedIcon: ASImageNode?
     private var impressionIcon: ASImageNode?
     private var reactionNodes: [MessageReaction.Reaction: StatusReactionNode] = [:]
     private let reactionButtonsContainer = ReactionButtonsAsyncLayoutContainer()
@@ -394,6 +403,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
         var clockMinNode = self.clockMinNode
         
         var currentBackgroundNode = self.backgroundNode
+        var currentDeletedIcon = self.deletedIcon
         var currentImpressionIcon = self.impressionIcon
         var currentRepliesIcon = self.repliesIcon
         var currentStarsIcon = self.starsIcon
@@ -428,6 +438,28 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
             let offset: CGFloat = -UIScreenPixel
             
             let checkSize: CGFloat = floor(floor(arguments.presentationData.fontSize.baseDisplaySize * 11.0 / 17.0))
+            let dateFont = Font.regular(floor(arguments.presentationData.fontSize.baseDisplaySize * 11.0 / 17.0))
+            
+            let deletedIconImage: UIImage?
+            var deletedIconSize: CGSize = CGSize()
+            if arguments.isDeleted, AyuSettings.shared.deletedMark.isEmpty {
+                deletedIconImage = deletedMessageIcon(pointSize: dateFont.pointSize)
+                deletedIconSize = deletedIconImage?.size ?? CGSize()
+            } else {
+                deletedIconImage = nil
+            }
+            let deletedIconWidth: CGFloat = deletedIconImage == nil ? 0.0 : deletedIconSize.width + 3.0
+            if deletedIconImage != nil {
+                if currentDeletedIcon == nil {
+                    let iconNode = ASImageNode()
+                    iconNode.isLayerBacked = true
+                    iconNode.displayWithoutProcessing = true
+                    iconNode.displaysAsynchronously = false
+                    currentDeletedIcon = iconNode
+                }
+            } else {
+                currentDeletedIcon = nil
+            }
             
             let reactionColors: ReactionButtonComponent.Colors
             switch arguments.type {
@@ -617,7 +649,6 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                 updatedDateText = compactNumericCountString(impressionCount, decimalSeparator: arguments.presentationData.dateTimeFormat.decimalSeparator) + " " + updatedDateText
             }
             
-            let dateFont = Font.regular(floor(arguments.presentationData.fontSize.baseDisplaySize * 11.0 / 17.0))
             let (date, dateApply) = dateLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: updatedDateText, font: dateFont, textColor: dateColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .middle, constrainedSize: arguments.constrainedSize, alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
             
             let checkOffset = floor(arguments.presentationData.fontSize.baseDisplaySize * 6.0 / 17.0)
@@ -707,7 +738,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                         clockMinNode?.displayWithoutProcessing = true
                         clockMinNode?.frame = CGRect(origin: CGPoint(), size: clockMinImage?.size ?? CGSize())
                     }
-                    clockPosition = CGPoint(x: leftInset + date.size.width + 8.5, y: 7.5 + offset)
+                    clockPosition = CGPoint(x: leftInset + deletedIconWidth + date.size.width + 8.5, y: 7.5 + offset)
                 case let .Sent(read):
                     let hideStatus: Bool
                     switch arguments.type {
@@ -747,9 +778,9 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                         let checkSize = loadedCheckFullImage!.size
                         
                         if read {
-                            checkReadFrame = CGRect(origin: CGPoint(x: leftInset + impressionWidth + date.size.width + 5.0 + statusWidth - checkSize.width, y: 3.0 + offset), size: checkSize)
+                            checkReadFrame = CGRect(origin: CGPoint(x: leftInset + impressionWidth + deletedIconWidth + date.size.width + 5.0 + statusWidth - checkSize.width, y: 3.0 + offset), size: checkSize)
                         }
-                        checkSentFrame = CGRect(origin: CGPoint(x: leftInset + impressionWidth + date.size.width + 5.0 + statusWidth - checkSize.width - checkOffset, y: 3.0 + offset), size: checkSize)
+                        checkSentFrame = CGRect(origin: CGPoint(x: leftInset + impressionWidth + deletedIconWidth + date.size.width + 5.0 + statusWidth - checkSize.width - checkOffset, y: 3.0 + offset), size: checkSize)
                     }
                 case .Failed:
                     statusWidth = 0.0
@@ -838,7 +869,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
             
             leftInset += reactionInset
             
-            let layoutSize = CGSize(width: leftInset + impressionWidth + date.size.width + statusWidth + backgroundInsets.left + backgroundInsets.right, height: date.size.height + backgroundInsets.top + backgroundInsets.bottom)
+            let layoutSize = CGSize(width: leftInset + impressionWidth + deletedIconWidth + date.size.width + statusWidth + backgroundInsets.left + backgroundInsets.right, height: date.size.height + backgroundInsets.top + backgroundInsets.bottom)
             
             let resultingWidth: CGFloat
             /// Deferred to the continue closure, which is the first point that knows the width the
@@ -1201,6 +1232,25 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                         
                         let _ = dateApply()
                         
+                        if let currentDeletedIcon = currentDeletedIcon {
+                            currentDeletedIcon.displaysAsynchronously = false
+                            if currentDeletedIcon.image !== deletedIconImage {
+                                currentDeletedIcon.image = deletedIconImage
+                            }
+                            currentDeletedIcon.tintColor = dateColor
+                            let deletedIconFrame = CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left + impressionWidth, y: backgroundInsets.top + 1.0 + offset + verticalInset + floor((date.size.height - deletedIconSize.height) / 2.0)), size: deletedIconSize)
+                            if currentDeletedIcon.supernode == nil {
+                                strongSelf.deletedIcon = currentDeletedIcon
+                                strongSelf.addSubnode(currentDeletedIcon)
+                                currentDeletedIcon.frame = deletedIconFrame
+                            } else {
+                                animation.animator.updateFrame(layer: currentDeletedIcon.layer, frame: deletedIconFrame, completion: nil)
+                            }
+                        } else if let deletedIcon = strongSelf.deletedIcon {
+                            deletedIcon.removeFromSupernode()
+                            strongSelf.deletedIcon = nil
+                        }
+                        
                         if let currentImpressionIcon = currentImpressionIcon {
                             let impressionIconFrame = CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left, y: backgroundInsets.top + 1.0 + offset + verticalInset + floor((date.size.height - impressionSize.height) / 2.0)), size: impressionSize)
                             currentImpressionIcon.displaysAsynchronously = false
@@ -1219,7 +1269,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                             strongSelf.impressionIcon = nil
                         }
                         
-                        animation.animator.updateFrame(layer: strongSelf.dateNode.layer, frame: CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left + impressionWidth, y: backgroundInsets.top + 1.0 + offset + verticalInset), size: date.size), completion: nil)
+                        animation.animator.updateFrame(layer: strongSelf.dateNode.layer, frame: CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left + impressionWidth + deletedIconWidth, y: backgroundInsets.top + 1.0 + offset + verticalInset), size: date.size), completion: nil)
                         
                         if let clockFrameNode = clockFrameNode {
                             let clockPosition = CGPoint(x: leftOffset + backgroundInsets.left + clockPosition.x + reactionInset, y: backgroundInsets.top + clockPosition.y + verticalInset)

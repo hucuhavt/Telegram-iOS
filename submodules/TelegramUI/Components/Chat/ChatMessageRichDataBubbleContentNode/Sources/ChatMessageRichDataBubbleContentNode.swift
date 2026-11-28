@@ -1220,6 +1220,7 @@ public class ChatMessageRichDataBubbleContentNode: ChatMessageBubbleContentNode 
                         edited: edited && !item.presentationData.isPreview,
                         impressionCount: !item.presentationData.isPreview ? viewCount : nil,
                         dateText: dateText,
+                        isDeleted: EngineMessage(item.message).ayuDeletedDate != nil,
                         type: statusType,
                         layoutInput: dateLayoutInput,
                         constrainedSize: CGSize(width: boundingSize.width, height: .greatestFiniteMagnitude),

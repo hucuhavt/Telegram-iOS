@@ -975,6 +975,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                         edited: edited && !arguments.presentationData.isPreview,
                         impressionCount: !arguments.presentationData.isPreview ? viewCount : nil,
                         dateText: dateText,
+                        isDeleted: EngineMessage(arguments.message).ayuDeletedDate != nil,
                         type: statusType,
                         layoutInput: statusLayoutInput,
                         constrainedSize: constrainedSize,
