@@ -13,6 +13,7 @@ import RichTextEditorMediaView
 import RichTextEditorUIKit
 import InstantPageUI
 import BrowserUI
+import AyuSettings
 
 func chatInputFormulaRenderResult(context: RichTextFormulaRenderContext) -> RichTextFormulaRenderResult? {
     guard let attachment = instantPageMathAttachment(
@@ -256,6 +257,17 @@ func inputPanelForChatPresentationIntefaceState(_ chatPresentationInterfaceState
             var isMember: Bool = false
             switch channel.participationStatus {
             case .kicked:
+                if AyuSettings.shared.keepRemovedChannels && AyuSettings.shared.isRemovedChannel(channel.id.toInt64()) {
+                    if let currentPanel = (currentPanel as? ChatRemovedChannelInputPanelNode) ?? (currentSecondaryPanel as? ChatRemovedChannelInputPanelNode) {
+                        return (currentPanel, nil)
+                    } else {
+                        let panel = ChatRemovedChannelInputPanelNode()
+                        panel.context = context
+                        panel.chatControllerInteraction = chatControllerInteraction
+                        panel.interfaceInteraction = interfaceInteraction
+                        return (panel, nil)
+                    }
+                }
                 if let currentPanel = (currentPanel as? DeleteChatInputPanelNode) ?? (currentSecondaryPanel as? DeleteChatInputPanelNode) {
                     return (currentPanel, nil)
                 } else {

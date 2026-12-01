@@ -790,7 +790,9 @@ extension ChatControllerImpl {
                     if let previous = strongSelf.state.peerView, let group = previous.peers[previous.peerId] as? TelegramGroup, group.membership != .Removed, let updatedGroup = peerView.peers[peerView.peerId] as? TelegramGroup, updatedGroup.membership == .Removed {
                         shouldDismiss = true
                     } else if let previous = strongSelf.state.peerView, let channel = previous.peers[previous.peerId] as? TelegramChannel, channel.participationStatus != .kicked, let updatedChannel = peerView.peers[peerView.peerId] as? TelegramChannel, updatedChannel.participationStatus == .kicked {
-                        shouldDismiss = true
+                        if !(AyuSettings.shared.keepRemovedChannels && AyuSettings.shared.isRemovedChannel(peerView.peerId.toInt64())) {
+                            shouldDismiss = true
+                        }
                     } else if let previous = strongSelf.state.peerView, let secretChat = previous.peers[previous.peerId] as? TelegramSecretChat, case .active = secretChat.embeddedState, let updatedSecretChat = peerView.peers[peerView.peerId] as? TelegramSecretChat, case .terminated = updatedSecretChat.embeddedState {
                         shouldDismiss = true
                     }
@@ -945,6 +947,9 @@ extension ChatControllerImpl {
                     var isNotAccessible: Bool = false
                     if let cachedChannelData = peerView.cachedData as? CachedChannelData {
                         isNotAccessible = cachedChannelData.isNotAccessible
+                    }
+                    if isNotAccessible && AyuSettings.shared.keepRemovedChannels && AyuSettings.shared.isRemovedChannel(peerView.peerId.toInt64()) {
+                        isNotAccessible = false
                     }
                     
                     if firstTime && isNotAccessible {
@@ -1743,6 +1748,9 @@ extension ChatControllerImpl {
                         var isNotAccessible: Bool = false
                         if let cachedChannelData = peerView.cachedData as? CachedChannelData {
                             isNotAccessible = cachedChannelData.isNotAccessible
+                        }
+                        if isNotAccessible && AyuSettings.shared.keepRemovedChannels && AyuSettings.shared.isRemovedChannel(peerView.peerId.toInt64()) {
+                            isNotAccessible = false
                         }
                         
                         if firstTime && isNotAccessible {

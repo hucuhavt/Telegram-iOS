@@ -19,6 +19,26 @@ private func deletedMessageIcon(pointSize: CGFloat) -> UIImage? {
     return UIImage(systemName: "trash.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .regular))?.withRenderingMode(.alwaysTemplate)
 }
 
+private func deletedMessageIconColor(setting: String, dateColor: UIColor, theme: PresentationTheme) -> UIColor {
+    switch setting.lowercased() {
+    case "red":
+        return .red
+    case "white":
+        return .white
+    case "black":
+        return .black
+    case "accent":
+        return theme.chat.inputPanel.panelControlAccentColor
+    case "auto", "":
+        return dateColor
+    default:
+        if let color = UIColor(hexString: setting) {
+            return color
+        }
+        return dateColor
+    }
+}
+
 private func maybeAddRotationAnimation(_ layer: CALayer, duration: Double) {
     if let _ = layer.animation(forKey: "clockFrameAnimation") {
         return
@@ -355,6 +375,9 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
     private var type: ChatMessageDateAndStatusType?
     private var theme: ChatPresentationThemeData?
     private var layoutSize: CGSize?
+
+    private var deletedIconObserver: NSObjectProtocol?
+    private var deletedIconColorContext: (dateColor: UIColor, theme: PresentationTheme)?
     
     private var tapGestureRecognizer: UITapGestureRecognizer?
 
@@ -391,6 +414,29 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
     @objc private func tapGesture(_ recognizer: UITapGestureRecognizer) {
         if case .ended = recognizer.state {
             self.pressed?()
+        }
+    }
+
+    deinit {
+        if let observer = self.deletedIconObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    private func updateDeletedIconColorObservation(isVisible: Bool, dateColor: UIColor, theme: PresentationTheme) {
+        self.deletedIconColorContext = (dateColor, theme)
+        if isVisible {
+            if self.deletedIconObserver == nil {
+                self.deletedIconObserver = NotificationCenter.default.addObserver(forName: AyuSettings.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
+                    guard let self, let context = self.deletedIconColorContext else {
+                        return
+                    }
+                    self.deletedIcon?.tintColor = deletedMessageIconColor(setting: AyuSettings.shared.deletedMessageIconColor, dateColor: context.dateColor, theme: context.theme)
+                })
+            }
+        } else if let observer = self.deletedIconObserver {
+            NotificationCenter.default.removeObserver(observer)
+            self.deletedIconObserver = nil
         }
     }
     
@@ -1237,7 +1283,8 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                             if currentDeletedIcon.image !== deletedIconImage {
                                 currentDeletedIcon.image = deletedIconImage
                             }
-                            currentDeletedIcon.tintColor = dateColor
+                            currentDeletedIcon.tintColor = deletedMessageIconColor(setting: AyuSettings.shared.deletedMessageIconColor, dateColor: dateColor, theme: arguments.presentationData.theme.theme)
+                            strongSelf.updateDeletedIconColorObservation(isVisible: true, dateColor: dateColor, theme: arguments.presentationData.theme.theme)
                             let deletedIconFrame = CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left + impressionWidth, y: backgroundInsets.top + 1.0 + offset + verticalInset + floor((date.size.height - deletedIconSize.height) / 2.0)), size: deletedIconSize)
                             if currentDeletedIcon.supernode == nil {
                                 strongSelf.deletedIcon = currentDeletedIcon
@@ -1249,6 +1296,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                         } else if let deletedIcon = strongSelf.deletedIcon {
                             deletedIcon.removeFromSupernode()
                             strongSelf.deletedIcon = nil
+                            strongSelf.updateDeletedIconColorObservation(isVisible: false, dateColor: dateColor, theme: arguments.presentationData.theme.theme)
                         }
                         
                         if let currentImpressionIcon = currentImpressionIcon {

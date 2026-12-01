@@ -1,6 +1,7 @@
 import Foundation
 import SwiftSignalKit
 import Postbox
+import AyuSettings
 internal import TelegramApi
 
 /// What the reset's transaction writes from the network.
@@ -53,8 +54,16 @@ func _internal_resetAccountState(postbox: Postbox, network: Network, accountPeer
                 return false
             }
             for peerId in transaction.chatListGetAllPeerIds() {
+                // A kept removed channel is unreachable on the server, so its history cannot be revalidated:
+                // leave it and its cached history untouched instead of putting a hole over it.
+                let isKeptRemovedChannel = peerId.namespace == Namespaces.Peer.CloudChannel && AyuSettings.shared.keepRemovedChannels && AyuSettings.shared.isRemovedChannel(peerId.toInt64())
+
                 if peerId.namespace != Namespaces.Peer.SecretChat {
                     transaction.updatePeerChatListInclusion(peerId, inclusion: .notIncluded)
+                }
+
+                if isKeptRemovedChannel {
+                    continue
                 }
                 
                 if peerId.namespace != Namespaces.Peer.SecretChat {
@@ -171,6 +180,19 @@ func _internal_resetAccountState(postbox: Postbox, network: Network, accountPeer
                     transaction.updatePeerChatListInclusion(peerId, inclusion: .ifHasMessagesOrOneOf(groupId: peerGroupId, pinningIndex: nil, minTimestamp: minTimestampForPeerInclusion(peer)))
                 } else {
                     assertionFailure()
+                }
+            }
+
+            if AyuSettings.shared.keepRemovedChannels {
+                for id in AyuSettings.shared.removedChannelIds {
+                    let peerId = PeerId(id)
+                    guard peerId.namespace == Namespaces.Peer.CloudChannel else {
+                        continue
+                    }
+                    guard let channel = transaction.getPeer(peerId) as? TelegramChannel, channel.participationStatus == .kicked else {
+                        continue
+                    }
+                    transaction.updatePeerChatListInclusion(peerId, inclusion: .ifHasMessagesOrOneOf(groupId: .root, pinningIndex: transaction.getPeerChatListIndex(peerId)?.1.pinningIndex, minTimestamp: minTimestampForPeerInclusion(channel)))
                 }
             }
             

@@ -77,6 +77,19 @@ public final class AyuSettings: @unchecked Sendable {
         set { self.setString("deletedMark", newValue) }
     }
 
+    /// Colour of the trash icon drawn for a deleted message. "auto" follows the date text,
+    /// "accent" uses the theme accent; otherwise one of red/white/black or a "#RRGGBB" value.
+    public var deletedMessageIconColor: String {
+        get { return self.string("deletedMessageIconColor", "auto") }
+        set { self.setString("deletedMessageIconColor", newValue) }
+    }
+
+    /// Keep channels the account was kicked from in the chat list, with their cached history.
+    public var keepRemovedChannels: Bool {
+        get { return self.bool("keepRemovedChannels", true) }
+        set { self.setBool("keepRemovedChannels", newValue) }
+    }
+
     /// Draw deleted messages semi-transparent.
     public var semiTransparentDeletedMessages: Bool {
         get { return self.bool("semiTransparentDeletedMessages", false) }
@@ -151,6 +164,53 @@ public final class AyuSettings: @unchecked Sendable {
         self.cachedShadowBanIds = ids
         self.shadowBanLock.unlock()
         self.defaults.set(ids.map { NSNumber(value: $0) }, forKey: self.prefix + "shadowBanIds")
+        self.notifyChanged()
+    }
+
+    // MARK: - Removed channels
+
+    private let removedChannelsLock = NSLock()
+    private var cachedRemovedChannelIds: Set<Int64>?
+
+    /// Channels the account was kicked from while "keep removed channels" was on.
+    public var removedChannelIds: Set<Int64> {
+        self.removedChannelsLock.lock()
+        defer { self.removedChannelsLock.unlock() }
+        if let cached = self.cachedRemovedChannelIds {
+            return cached
+        }
+        let stored = (self.defaults.array(forKey: self.prefix + "removedChannelIds") as? [NSNumber]) ?? []
+        let value = Set(stored.map { $0.int64Value })
+        self.cachedRemovedChannelIds = value
+        return value
+    }
+
+    public func isRemovedChannel(_ id: Int64) -> Bool {
+        return self.removedChannelIds.contains(id)
+    }
+
+    public func setRemovedChannel(_ id: Int64, removed: Bool) {
+        var ids = self.removedChannelIds
+        let changed: Bool
+        if removed {
+            changed = ids.insert(id).inserted
+        } else {
+            changed = ids.remove(id) != nil
+        }
+        if changed {
+            self.storeRemovedChannelIds(ids)
+        }
+    }
+
+    public func clearRemovedChannels() {
+        self.storeRemovedChannelIds([])
+    }
+
+    private func storeRemovedChannelIds(_ ids: Set<Int64>) {
+        self.removedChannelsLock.lock()
+        self.cachedRemovedChannelIds = ids
+        self.removedChannelsLock.unlock()
+        self.defaults.set(ids.map { NSNumber(value: $0) }, forKey: self.prefix + "removedChannelIds")
         self.notifyChanged()
     }
 

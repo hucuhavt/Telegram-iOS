@@ -1,5 +1,6 @@
 import Foundation
 import Postbox
+import AyuSettings
 internal import TelegramApi
 
 func isPeerHiddenByCollapsedCommunity(transaction: Transaction, peerId: PeerId, peer: Peer? = nil) -> Bool {
@@ -19,6 +20,11 @@ func channelShouldBeExcludedFromChatList(_ channel: TelegramChannel, isHiddenByC
     switch channel.participationStatus {
     case .member:
         return isHiddenByCollapsedCommunity()
+    case .kicked:
+        if AyuSettings.shared.keepRemovedChannels && AyuSettings.shared.isRemovedChannel(channel.id.toInt64()) {
+            return false
+        }
+        return true
     default:
         return true
     }
@@ -406,11 +412,18 @@ public func updatePeersCustom(transaction: Transaction, peers: [Peer], update: (
                     if case .personal = channel.accessHash {
                         switch channel.participationStatus {
                         case .member:
+                            AyuSettings.shared.setRemovedChannel(peerId.toInt64(), removed: false)
                             updatePeerChatInclusionWithMinTimestamp(transaction: transaction, id: peerId, minTimestamp: channel.creationDate, forceRootGroupIfNotExists: true, peer: channel)
-                        case .left:
-                            transaction.updatePeerChatListInclusion(peerId, inclusion: .notIncluded)
-                        case .kicked where channel.creationDate == 0:
-                            transaction.updatePeerChatListInclusion(peerId, inclusion: .notIncluded)
+                        case .kicked:
+                            // A kick arrives as `channelForbidden`, which carries `creationDate` 0, so the previous
+                            // peer's membership is what tells a removed channel from one the account never joined.
+                            let wasMember = (previous as? TelegramChannel)?.participationStatus == .member
+                            if AyuSettings.shared.keepRemovedChannels && (wasMember || AyuSettings.shared.isRemovedChannel(peerId.toInt64())) {
+                                AyuSettings.shared.setRemovedChannel(peerId.toInt64(), removed: true)
+                                updatePeerChatInclusionWithMinTimestamp(transaction: transaction, id: peerId, minTimestamp: channel.creationDate, forceRootGroupIfNotExists: true, peer: channel)
+                            } else {
+                                transaction.updatePeerChatListInclusion(peerId, inclusion: .notIncluded)
+                            }
                         default:
                             transaction.updatePeerChatListInclusion(peerId, inclusion: .notIncluded)
                         }
