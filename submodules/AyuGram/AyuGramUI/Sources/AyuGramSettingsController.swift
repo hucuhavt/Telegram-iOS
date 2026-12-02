@@ -263,7 +263,7 @@ public func ayuGramSettingsController(context: AccountContext) -> ViewController
                     }
                     select(text)
                 }))
-                context.presentNativeController(alert)
+                context.sharedContext.applicationBindings.presentNativeController(alert)
             })
         ]
         actionSheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
@@ -274,7 +274,7 @@ public func ayuGramSettingsController(context: AccountContext) -> ViewController
         context.sharedContext.presentGlobalController(actionSheet, nil)
     })
 
-    let signal = combineLatest(queue: .mainQueue(),
+    let signal: Signal<(ItemListControllerState, (ItemListNodeState, Any)), NoError> = combineLatest(queue: .mainQueue(),
         context.sharedContext.presentationData,
         ayuSettingsUpdates()
     )
